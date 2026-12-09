@@ -1,9 +1,15 @@
+import { soundEngine } from '../audio/soundEngine.js';
 import { BOATS } from '../data/boats.js';
+import { CAMPAIGN_CHAPTERS } from '../data/campaign.js';
 import { COLLECTIONS } from '../data/shop.js';
 import {
   getBoatProgress,
+  getChapterTrophy,
   getOverallProgress,
-  isBoatUnlocked
+  getTotalTrophiesWon,
+  hasCustomDesign,
+  isBoatUnlocked,
+  setSelectedChapterId
 } from '../state/store.js';
 import { renderShopSection } from './shopSection.js';
 
@@ -205,6 +211,7 @@ export function renderHomeView(uiState, rerender) {
               .map((boat) => {
                 const unlocked = isBoatUnlocked(boat.id);
                 const p = getBoatProgress(boat.id);
+                const isCustom = hasCustomDesign(boat.id);
                 return `
                   <article class="boat-card" data-boat-card="${boat.id}" id="card-${boat.id}">
                     <div class="boat-card-media">
@@ -218,7 +225,7 @@ export function renderHomeView(uiState, rerender) {
                       </div>
                       <div class="boat-media-bottom">
                         <span class="badge badge-mode">${boat.modeLabel}</span>
-                        <span class="badge badge-dark mono">${boat.specs.a4Pages} A4 Pages</span>
+                        <span class="badge badge-dark mono">${isCustom ? 'Custom Livery' : `${boat.specs.a4Pages} A4 Pages`}</span>
                       </div>
                     </div>
 
@@ -260,9 +267,14 @@ export function renderHomeView(uiState, rerender) {
                             <div class="progress-fill ${p.pct === 100 ? 'complete' : ''}" style="width:${p.pct}%"></div>
                           </div>
                         </div>
-                        <button type="button" class="btn btn-sm ${unlocked ? 'btn-primary' : 'btn-ghost'}">
-                          Open 3D &rarr;
-                        </button>
+                        <div style="display:flex;gap:6px;">
+                          <button type="button" class="btn btn-sm btn-ghost" data-customise-boat="${boat.id}">
+                            Customise
+                          </button>
+                          <button type="button" class="btn btn-sm ${unlocked ? 'btn-primary' : 'btn-ghost'}">
+                            3D &rarr;
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </article>
@@ -290,6 +302,7 @@ export function renderHomeView(uiState, rerender) {
 
   fleetSection.querySelectorAll('[data-filter-col]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      soundEngine.playClick();
       uiState.collection = btn.getAttribute('data-filter-col');
       rerender();
     });
@@ -325,22 +338,44 @@ export function renderHomeView(uiState, rerender) {
   });
 
   fleetSection.querySelectorAll('[data-boat-card]').forEach((card) => {
-    card.addEventListener('click', () => {
-      window.location.hash = `#/boat/${card.getAttribute('data-boat-card')}`;
+    card.addEventListener('click', (e) => {
+      soundEngine.playClick();
+      const customBtn = e.target.closest('[data-customise-boat]');
+      if (customBtn) {
+        window.location.hash = `#/boat/${customBtn.getAttribute('data-customise-boat')}/customise`;
+      } else {
+        window.location.hash = `#/boat/${card.getAttribute('data-boat-card')}`;
+      }
     });
   });
 
   mainContainer.appendChild(fleetSection);
 
+  const trophiesWon = getTotalTrophiesWon();
   const raceBanner = document.createElement('section');
   raceBanner.className = 'home-race-banner';
   raceBanner.id = 'race-banner';
   raceBanner.innerHTML = `
     <div class="home-race-copy">
-      <span class="hero-kicker">Interactive 3D River Game · Desktop &amp; Phone Touch</span>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+        <span class="hero-kicker" style="margin:0;">3-Chapter Story Campaign &middot; Web Audio &amp; GLSL Water</span>
+        <span class="badge badge-dark mono">${trophiesWon}/3 Cups Won</span>
+      </div>
       <h2>Sungai Terengganu Race</h2>
-      <p>Drive your custom Kolek Lincang, Payang, or Liberty F1 across 3 laps, 6 river checkpoints, and floating river logs. Beats save to your personal Best Time.</p>
-      <div class="home-race-actions">
+      <p>Outrun Tukang Wan’s Pulau Duyong rivals past Jambatan Angkat across Dawn, Sunset, and Twilight heats with live Nitro Boost and engine sound.</p>
+      <div class="home-chapters-pills">
+        ${CAMPAIGN_CHAPTERS.map((ch) => {
+          const t = getChapterTrophy(ch.id);
+          return `
+            <button type="button" class="home-chapter-pill" data-home-chapter="${ch.id}">
+              <span class="mono" style="color:var(--brass);">Ch ${ch.chapterNum}</span>
+              <span>${ch.title}</span>
+              ${t ? `<span style="color:var(--emerald);font-weight:700;">#${t.rank}</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+      <div class="home-race-actions" style="margin-top:14px;">
         <button type="button" class="btn btn-marine" id="bannerPlayRaceBtn">Play Sungai Terengganu Race &rarr;</button>
       </div>
     </div>
@@ -351,7 +386,15 @@ export function renderHomeView(uiState, rerender) {
     </div>
   `;
   raceBanner.querySelector('#bannerPlayRaceBtn')?.addEventListener('click', () => {
+    soundEngine.playClick();
     window.location.hash = '#/play';
+  });
+  raceBanner.querySelectorAll('[data-home-chapter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      soundEngine.playClick();
+      setSelectedChapterId(btn.getAttribute('data-home-chapter'));
+      window.location.hash = '#/play';
+    });
   });
   mainContainer.appendChild(raceBanner);
 

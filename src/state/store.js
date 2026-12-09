@@ -18,7 +18,10 @@ const DEFAULT_STATE = {
   },
   customDesigns: {},
   motorSetups: {},
-  raceBestTimes: {}
+  raceBestTimes: {},
+  campaignTrophies: {},
+  selectedRaceBoatId: 'kolek-lincang',
+  selectedChapterId: 'ch1-dawn'
 };
 
 function loadState() {
@@ -32,7 +35,11 @@ function loadState() {
       checkedParts: { ...DEFAULT_STATE.checkedParts, ...(parsed.checkedParts || {}) },
       customDesigns: parsed.customDesigns && typeof parsed.customDesigns === 'object' ? parsed.customDesigns : {},
       motorSetups: parsed.motorSetups && typeof parsed.motorSetups === 'object' ? parsed.motorSetups : {},
-      raceBestTimes: parsed.raceBestTimes && typeof parsed.raceBestTimes === 'object' ? parsed.raceBestTimes : {}
+      raceBestTimes: parsed.raceBestTimes && typeof parsed.raceBestTimes === 'object' ? parsed.raceBestTimes : {},
+      campaignTrophies:
+        parsed.campaignTrophies && typeof parsed.campaignTrophies === 'object' ? parsed.campaignTrophies : {},
+      selectedRaceBoatId: parsed.selectedRaceBoatId || DEFAULT_STATE.selectedRaceBoatId,
+      selectedChapterId: parsed.selectedChapterId || DEFAULT_STATE.selectedChapterId
     };
   } catch {
     return structuredClone(DEFAULT_STATE);
@@ -249,3 +256,54 @@ export function recordRaceTime(boatId, timeMs) {
   }
   return { bestMs: isNewRecord ? Math.round(timeMs) : prev, isNewRecord };
 }
+
+export function hasCustomDesign(boatId) {
+  return Boolean(state.customDesigns && state.customDesigns[boatId]);
+}
+
+export function getSelectedRaceBoatId() {
+  return state.selectedRaceBoatId || 'kolek-lincang';
+}
+
+export function setSelectedRaceBoatId(boatId) {
+  state = { ...state, selectedRaceBoatId: boatId };
+  persist();
+}
+
+export function getSelectedChapterId() {
+  return state.selectedChapterId || 'ch1-dawn';
+}
+
+export function setSelectedChapterId(chapterId) {
+  state = { ...state, selectedChapterId: chapterId };
+  persist();
+}
+
+export function getChapterTrophy(chapterId) {
+  return state.campaignTrophies?.[chapterId] || null;
+}
+
+export function recordChapterResult(chapterId, rank, timeMs) {
+  const prev = getChapterTrophy(chapterId);
+  const rounded = Math.round(timeMs);
+  const betterRank = !prev || rank < prev.rank;
+  const betterTime = !prev || rounded < prev.bestMs;
+  const next = {
+    rank: betterRank ? rank : prev.rank,
+    bestMs: betterTime ? rounded : prev.bestMs
+  };
+  state = {
+    ...state,
+    campaignTrophies: {
+      ...state.campaignTrophies,
+      [chapterId]: next
+    }
+  };
+  persist();
+  return next;
+}
+
+export function getTotalTrophiesWon() {
+  return Object.values(state.campaignTrophies || {}).filter((t) => t && t.rank <= 3).length;
+}
+

@@ -1,3 +1,4 @@
+import { soundEngine } from '../audio/soundEngine.js';
 import {
   BATTERY_OPTIONS,
   COLOR_SWATCHES,
@@ -13,7 +14,8 @@ import {
   getSavedMotorSetup,
   resetBoatDesign,
   saveBoatDesign,
-  saveMotorSetup
+  saveMotorSetup,
+  setSelectedRaceBoatId
 } from '../state/store.js';
 import { showToast } from './toast.js';
 
@@ -123,11 +125,11 @@ export function generateDecalSheetSvg(boat, design) {
   <rect x="0" y="0" width="297" height="210" fill="#ffffff"/>
   <rect x="8" y="8" width="281" height="194" fill="none" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="2,1.5"/>
 
-  <text x="14" y="16" font-family="Arial, sans-serif" font-size="5" font-weight="bold" fill="#0f172a">
-    SYRZY RC BOAT WORKSHOP — 1:1 A4 DECAL SHEET · ${escXml(boat.fullName.toUpperCase())} (80cm)
+  <text x="14" y="15.5" font-family="Arial, sans-serif" font-size="4.4" font-weight="bold" fill="#0f172a">
+    SYRZY WORKSHOP · 1:1 A4 DECAL SHEET · ${escXml(boat.fullName.toUpperCase())} (80cm)
   </text>
-  <text x="283" y="16" text-anchor="end" font-family="Arial, sans-serif" font-size="3.8" fill="#475569">
-    Print A4 Landscape at 100% Scale · Water-slide or Vinyl Decal Paper
+  <text x="283" y="15.5" text-anchor="end" font-family="Arial, sans-serif" font-size="3.4" fill="#475569">
+    Print A4 Landscape 100% · Water-slide / Vinyl
   </text>
 
   <!-- Port & Starboard Boat Name Banners -->
@@ -291,11 +293,22 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
             </div>
           </div>
 
+          <div class="cust-decal-preview-card">
+            <div class="cust-decal-preview-head">
+              <span>Live 1:1 A4 Decal Sheet Preview</span>
+              <span class="mono">297 &times; 210 mm</span>
+            </div>
+            <div class="cust-decal-preview-box" id="inlineDecalPreview">
+              ${generateDecalSheetSvg(boat, design)}
+            </div>
+          </div>
+
           <div class="cust-actions-bar">
             <button type="button" class="btn btn-primary cust-big-btn" id="btnSaveDesign">Save My Design</button>
-            <button type="button" class="btn btn-marine cust-big-btn" id="btnExportPng">Export PNG</button>
+            <button type="button" class="btn btn-marine cust-big-btn" id="btnRaceCustomBoat">Race Custom Boat &rarr;</button>
+            <button type="button" class="btn btn-ghost cust-big-btn" id="btnExportPng">Export PNG</button>
             <button type="button" class="btn btn-ghost cust-big-btn" id="btnExportDecal">Export Decal Sheet</button>
-            <button type="button" class="btn btn-ghost cust-big-btn" id="btnResetDesign">Reset</button>
+            <button type="button" class="btn btn-ghost cust-big-btn" id="btnResetDesign" style="grid-column:1 / -1;">Reset Default Livery</button>
           </div>
         </div>
 
@@ -388,7 +401,10 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
           <div class="estimate-card">
             <div class="estimate-head">
               <span>Performance Estimates</span>
-              <span class="badge badge-locked">RC Boat Estimates (Approx.)</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-marine" id="btnRevMotor">Rev Motor Sound</button>
+                <span class="badge badge-locked">RC Boat Estimates (Approx.)</span>
+              </div>
             </div>
             <div class="estimate-metrics">
               <div>
@@ -445,9 +461,15 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
       </div>
     `;
 
+    const refreshInlineDecal = () => {
+      const box = mountEl.querySelector('#inlineDecalPreview');
+      if (box) box.innerHTML = generateDecalSheetSvg(boat, design);
+    };
+
     // Bind Presets
     mountEl.querySelectorAll('[data-preset-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        soundEngine.playClick();
         const preset = LIVERY_PRESETS.find((p) => p.id === btn.getAttribute('data-preset-id'));
         if (!preset) return;
         design = {
@@ -467,6 +489,7 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
       mountEl.querySelector(id)?.addEventListener('input', (e) => {
         design = { ...design, preset: 'custom', [key]: e.target.value };
         notifyDesignChange();
+        refreshInlineDecal();
         const hexSpan = e.target.parentElement?.querySelector('.color-hex');
         if (hexSpan) hexSpan.textContent = e.target.value.toUpperCase();
       });
@@ -478,6 +501,7 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
     // Bind Quick Swatches
     mountEl.querySelectorAll('[data-color-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        soundEngine.playClick();
         const key = btn.getAttribute('data-color-target');
         const val = btn.getAttribute('data-color-val');
         design = { ...design, preset: design.preset === 'bmw-m' ? 'custom' : design.preset, [key]: val };
@@ -490,29 +514,42 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
     mountEl.querySelector('#custBoatName')?.addEventListener('input', (e) => {
       design = { ...design, boatName: e.target.value };
       notifyDesignChange();
+      refreshInlineDecal();
     });
     mountEl.querySelector('#custBoatNum')?.addEventListener('input', (e) => {
       design = { ...design, boatNumber: e.target.value };
       notifyDesignChange();
+      refreshInlineDecal();
     });
 
     // Bind Flag Decals
     mountEl.querySelectorAll('[data-flag-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        soundEngine.playClick();
         design = { ...design, flag: btn.getAttribute('data-flag-id') };
         notifyDesignChange();
         render();
       });
     });
 
-    // Save / Export PNG / Export Decal Sheet / Reset
+    // Save / Race Custom Boat / Export PNG / Export Decal Sheet / Reset
     mountEl.querySelector('#btnSaveDesign')?.addEventListener('click', () => {
       saveBoatDesign(boat.id, design);
       saveMotorSetup(boat.id, setup);
+      soundEngine.playSuccess();
       showToast(`Design saved for ${boat.name}!`);
     });
 
+    mountEl.querySelector('#btnRaceCustomBoat')?.addEventListener('click', () => {
+      saveBoatDesign(boat.id, design);
+      saveMotorSetup(boat.id, setup);
+      setSelectedRaceBoatId(boat.id);
+      soundEngine.playSuccess();
+      window.location.hash = '#/play';
+    });
+
     mountEl.querySelector('#btnExportPng')?.addEventListener('click', () => {
+      soundEngine.playClick();
       const dataUrl = onCapturePng ? onCapturePng(design) : null;
       if (!dataUrl) {
         showToast('3D canvas unavailable for PNG capture');
@@ -523,6 +560,7 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
     });
 
     mountEl.querySelector('#btnExportDecal')?.addEventListener('click', () => {
+      soundEngine.playClick();
       const svgMarkup = generateDecalSheetSvg(boat, design);
       const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -532,15 +570,22 @@ export function renderCustomisePanel(mountEl, boat, { onPreviewDesign, onCapture
     });
 
     mountEl.querySelector('#btnResetDesign')?.addEventListener('click', () => {
+      soundEngine.playClick();
       design = resetBoatDesign(boat);
       notifyDesignChange();
       render();
       showToast(`Reset ${boat.name} to default livery`);
     });
 
+    mountEl.querySelector('#btnRevMotor')?.addEventListener('click', () => {
+      soundEngine.unlock();
+      soundEngine.playMotorDyno(setup.motorId);
+    });
+
     // Bind Motor Setup choices
     mountEl.querySelectorAll('[data-setup-key]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        soundEngine.playClick();
         const key = btn.getAttribute('data-setup-key');
         const val = btn.getAttribute('data-setup-val');
         setup = { ...setup, [key]: val };

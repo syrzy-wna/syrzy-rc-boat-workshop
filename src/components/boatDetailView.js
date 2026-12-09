@@ -1,3 +1,4 @@
+import { soundEngine } from '../audio/soundEngine.js';
 import { getBoatParts } from '../data/boats.js';
 import {
   getBoatProgress,
@@ -7,6 +8,7 @@ import {
   isPartChecked,
   isStepDone,
   resetBoatSteps,
+  setSelectedRaceBoatId,
   togglePart,
   toggleStep,
   unlockPack
@@ -35,16 +37,17 @@ async function loadSvgPreview(url) {
   throw lastErr;
 }
 
-export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
+export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange, initialTab = 'guide') {
   const wrapper = document.createElement('div');
   wrapper.className = 'detail-page container';
 
   let currentMode = boat.defaultMode;
-  let currentTab = 'guide'; // 'guide' | 'customise' | 'parts' | 'templates' | 'downloads'
+  let currentTab = initialTab || 'guide'; // 'guide' | 'customise' | 'parts' | 'templates' | 'downloads'
   let xray = false;
   let showWaterline = true;
   let autoSpin = false;
   let showRefPhoto = false;
+  let showCadPins = false;
   let activePreset = 'hero';
 
   const unlockPackInfo = getUnlockPackForBoat(boat.id);
@@ -60,7 +63,10 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
         <span id="detailLockBadge"></span>
       </div>
 
-      <div class="detail-progress-wrap" id="detailProgressWrap"></div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+        <button type="button" class="btn btn-sm btn-marine" id="detailRaceBoatBtn">Race This Boat &rarr;</button>
+        <div class="detail-progress-wrap" id="detailProgressWrap"></div>
+      </div>
     </div>
 
     <section class="viewer-card">
@@ -83,6 +89,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
           }
           <button type="button" class="v-btn" id="btnXray">X-Ray Frames</button>
           <button type="button" class="v-btn active" id="btnWaterline">Waterline</button>
+          <button type="button" class="v-btn" id="btnCadPins">CAD Pins</button>
           <button type="button" class="v-btn" id="btnSpin">Spin</button>
           <button type="button" class="v-btn" id="btnRefPhoto">Ref Photo</button>
         </div>
@@ -90,6 +97,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
 
       <div class="viewer-stage">
         <div class="viewer-canvas-host" id="threeHost"></div>
+        <div class="cad-pins-layer" id="cadPinsLayer" hidden></div>
 
         <div class="viewer-hud-tl">
           <span class="badge badge-dark mono">${boat.specs.lengthLabel} · ${boat.specs.materialLabel}</span>
@@ -151,11 +159,11 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
 
     <section class="workshop-panel">
       <div class="tab-strip" role="tablist">
-        <button type="button" class="tab-item active" data-tab="guide" id="tabGuide">Build Guide</button>
-        <button type="button" class="tab-item" data-tab="customise" id="tabCustomise">Customise</button>
-        <button type="button" class="tab-item" data-tab="parts" id="tabParts">Parts List (<span id="tabPartsCount">${getBoatParts(boat, currentMode).totalQty}</span>)</button>
-        <button type="button" class="tab-item" data-tab="templates" id="tabTemplates">1:1 A4 Templates (${boat.specs.a4Pages})</button>
-        <button type="button" class="tab-item" data-tab="downloads" id="tabDownloads">SVG &amp; DXF Files</button>
+        <button type="button" class="tab-item ${currentTab === 'guide' ? 'active' : ''}" data-tab="guide" id="tabGuide">Build Guide</button>
+        <button type="button" class="tab-item ${currentTab === 'customise' ? 'active' : ''}" data-tab="customise" id="tabCustomise">Customise</button>
+        <button type="button" class="tab-item ${currentTab === 'parts' ? 'active' : ''}" data-tab="parts" id="tabParts">Parts List (<span id="tabPartsCount">${getBoatParts(boat, currentMode).totalQty}</span>)</button>
+        <button type="button" class="tab-item ${currentTab === 'templates' ? 'active' : ''}" data-tab="templates" id="tabTemplates">1:1 A4 Templates (${boat.specs.a4Pages})</button>
+        <button type="button" class="tab-item ${currentTab === 'downloads' ? 'active' : ''}" data-tab="downloads" id="tabDownloads">SVG &amp; DXF Files</button>
       </div>
       <div class="tab-body" id="tabBody"></div>
     </section>
@@ -163,6 +171,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
 
   // Initialize Three.js viewer once inside #threeHost
   const threeHost = wrapper.querySelector('#threeHost');
+  const pinsLayer = wrapper.querySelector('#cadPinsLayer');
   const viewer = createBoatViewer(threeHost, boat, {
     mode: currentMode,
     xray,
@@ -523,11 +532,19 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
 
   // Bind navigation & 3D toolbar events
   wrapper.querySelector('#backFleetBtn')?.addEventListener('click', () => {
+    soundEngine.playClick();
     if (onNavigateHome) onNavigateHome();
+  });
+
+  wrapper.querySelector('#detailRaceBoatBtn')?.addEventListener('click', () => {
+    soundEngine.playClick();
+    setSelectedRaceBoatId(boat.id);
+    window.location.hash = '#/play';
   });
 
   wrapper.querySelectorAll('[data-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      soundEngine.playClick();
       activePreset = btn.getAttribute('data-preset');
       wrapper.querySelectorAll('[data-preset]').forEach((b) => {
         b.classList.toggle('active', b.getAttribute('data-preset') === activePreset);
@@ -538,6 +555,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
 
   wrapper.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      soundEngine.playClick();
       currentMode = btn.getAttribute('data-mode');
       wrapper.querySelectorAll('[data-mode]').forEach((b) => {
         b.classList.toggle('active-brass', b.getAttribute('data-mode') === currentMode);
@@ -557,18 +575,44 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
   });
 
   wrapper.querySelector('#btnXray')?.addEventListener('click', (e) => {
+    soundEngine.playClick();
     xray = !xray;
     e.currentTarget.classList.toggle('active', xray);
     viewer.setXray(xray);
   });
 
   wrapper.querySelector('#btnWaterline')?.addEventListener('click', (e) => {
+    soundEngine.playClick();
     showWaterline = !showWaterline;
     e.currentTarget.classList.toggle('active', showWaterline);
     viewer.setWaterline(showWaterline);
   });
 
+  function updateCadPins(projected) {
+    if (!pinsLayer || !showCadPins) return;
+    pinsLayer.innerHTML = projected
+      .filter((p) => p.visible && p.x > 16 && p.x < threeHost.clientWidth - 16 && p.y > 24 && p.y < threeHost.clientHeight - 38)
+      .map(
+        (p) => `
+          <div class="cad-pin" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;">
+            <span class="cad-pin-dot"></span>
+            <span class="cad-pin-label">${p.label}</span>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  wrapper.querySelector('#btnCadPins')?.addEventListener('click', (e) => {
+    soundEngine.playClick();
+    showCadPins = !showCadPins;
+    e.currentTarget.classList.toggle('active', showCadPins);
+    if (pinsLayer) pinsLayer.hidden = !showCadPins;
+    viewer.setHotspotsCallback(showCadPins ? updateCadPins : null);
+  });
+
   wrapper.querySelector('#btnSpin')?.addEventListener('click', (e) => {
+    soundEngine.playClick();
     autoSpin = !autoSpin;
     e.currentTarget.classList.toggle('active', autoSpin);
     viewer.setAutoSpin(autoSpin);
@@ -577,11 +621,13 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
   const pipCard = wrapper.querySelector('#pipPhotoCard');
   const refBtn = wrapper.querySelector('#btnRefPhoto');
   refBtn?.addEventListener('click', () => {
+    soundEngine.playClick();
     showRefPhoto = !showRefPhoto;
     refBtn.classList.toggle('active', showRefPhoto);
     if (pipCard) pipCard.hidden = !showRefPhoto;
   });
   wrapper.querySelector('#closePipBtn')?.addEventListener('click', () => {
+    soundEngine.playClick();
     showRefPhoto = false;
     refBtn?.classList.remove('active');
     if (pipCard) pipCard.hidden = true;
@@ -589,6 +635,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
 
   wrapper.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      soundEngine.playClick();
       currentTab = btn.getAttribute('data-tab');
       wrapper.querySelectorAll('[data-tab]').forEach((b) => {
         b.classList.toggle('active', b.getAttribute('data-tab') === currentTab);

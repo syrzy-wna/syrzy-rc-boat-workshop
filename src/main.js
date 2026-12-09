@@ -20,9 +20,15 @@ function parseRoute() {
     return { view: 'play' };
   }
   if (raw.startsWith('#/boat/')) {
-    const id = raw.replace('#/boat/', '').trim();
-    const boat = getBoatById(id);
-    if (boat) return { view: 'detail', boat };
+    const rest = raw.replace('#/boat/', '').trim();
+    const [slug, tabPart] = rest.split('/');
+    const boat = getBoatById(slug);
+    if (boat) {
+      const initialTab = ['guide', 'customise', 'parts', 'templates', 'downloads'].includes(tabPart)
+        ? tabPart
+        : 'guide';
+      return { view: 'detail', boat, initialTab };
+    }
   }
   if (raw === '#/shop') return { view: 'home', scrollTarget: 'shop' };
   if (raw === '#/tracker') return { view: 'home', scrollTarget: 'tracker' };
@@ -76,7 +82,8 @@ function renderApp() {
       },
       () => {
         updateNavbarSlot('home');
-      }
+      },
+      route.initialTab
     );
     main.appendChild(detailCtrl.element);
     activeCleanup = detailCtrl.destroy;
