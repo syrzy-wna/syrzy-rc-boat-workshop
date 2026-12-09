@@ -1,6 +1,7 @@
 import { getBoatParts } from '../data/boats.js';
 import {
   getBoatProgress,
+  getSavedDesign,
   getUnlockPackForBoat,
   isBoatUnlocked,
   isPartChecked,
@@ -11,6 +12,7 @@ import {
   unlockPack
 } from '../state/store.js';
 import { createBoatViewer } from '../three/boatViewer.js';
+import { renderCustomisePanel } from './customisePanel.js';
 import { renderTemplateViewer } from './templateViewer.js';
 import { showToast } from './toast.js';
 
@@ -18,11 +20,19 @@ const svgPreviewCache = new Map();
 
 async function loadSvgPreview(url) {
   if (svgPreviewCache.has(url)) return svgPreviewCache.get(url);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to fetch ${url}`);
-  const txt = await res.text();
-  svgPreviewCache.set(url, txt);
-  return txt;
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Failed to fetch ${url}`);
+      const txt = await res.text();
+      svgPreviewCache.set(url, txt);
+      return txt;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 }
 
 export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
@@ -30,7 +40,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
   wrapper.className = 'detail-page container';
 
   let currentMode = boat.defaultMode;
-  let currentTab = 'guide'; // 'guide' | 'parts' | 'templates' | 'downloads'
+  let currentTab = 'guide'; // 'guide' | 'customise' | 'parts' | 'templates' | 'downloads'
   let xray = false;
   let showWaterline = true;
   let autoSpin = false;
@@ -38,6 +48,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
   let activePreset = 'hero';
 
   const unlockPackInfo = getUnlockPackForBoat(boat.id);
+  const initialDesign = getSavedDesign(boat);
 
   wrapper.innerHTML = `
     <div class="detail-topbar">
@@ -133,9 +144,15 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
       </div>
     </section>
 
+    <div class="plywood-note-bar">
+      <span class="badge badge-dark mono">Laser vs 1000 &times; 500 mm Plywood</span>
+      <span>${boat.specs.plywoodFitNote}</span>
+    </div>
+
     <section class="workshop-panel">
       <div class="tab-strip" role="tablist">
         <button type="button" class="tab-item active" data-tab="guide" id="tabGuide">Build Guide</button>
+        <button type="button" class="tab-item" data-tab="customise" id="tabCustomise">Customise</button>
         <button type="button" class="tab-item" data-tab="parts" id="tabParts">Parts List (<span id="tabPartsCount">${getBoatParts(boat, currentMode).totalQty}</span>)</button>
         <button type="button" class="tab-item" data-tab="templates" id="tabTemplates">1:1 A4 Templates (${boat.specs.a4Pages})</button>
         <button type="button" class="tab-item" data-tab="downloads" id="tabDownloads">SVG &amp; DXF Files</button>
@@ -150,7 +167,8 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
     mode: currentMode,
     xray,
     showWaterline,
-    autoSpin
+    autoSpin,
+    customDesign: initialDesign
   });
 
   function renderHeaderState() {
@@ -162,7 +180,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
     if (lockSlot) {
       lockSlot.innerHTML = unlocked
         ? `<span class="badge badge-unlocked">Unlocked</span>`
-        : `<button type="button" class="btn btn-sm btn-primary" id="headerUnlockBtn">Locked · Unlock Demo ($${unlockPackInfo.price})</button>`;
+        : `<button type="button" class="btn btn-sm btn-primary" id="headerUnlockBtn">Locked · Unlock Demo ($${unlockPackInfo.price} USD)</button>`;
       lockSlot.querySelector('#headerUnlockBtn')?.addEventListener('click', handleUnlock);
     }
 
@@ -204,7 +222,7 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
         <h3>${title}</h3>
         <p>${subtitle}</p>
         <button type="button" class="btn btn-primary" id="gateUnlockBtn">
-          Unlock ${unlockPackInfo.name} ($${unlockPackInfo.price} Demo)
+          Unlock ${unlockPackInfo.name} ($${unlockPackInfo.price} USD Demo)
         </button>
       </div>
     `;
@@ -261,8 +279,8 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
               <path d="M5 12.5L9.5 17L19 7" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </span>
-          <div>
-            <h4 class="step-title">${idx + 1}. ${step.title}</h4>
+          <div class="step-content">
+            <h4 class="step-title"><span class="step-num-tag">Step ${idx + 1}</span> ${step.title}</h4>
             <p class="step-desc">${step.summary}</p>
           </div>
           <span class="step-badge">${step.badge}</span>
@@ -303,6 +321,21 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
           )
         );
       }
+      return;
+    }
+
+    if (currentTab === 'customise') {
+      renderCustomisePanel(body, boat, {
+        onPreviewDesign: (design) => {
+          viewer.setCustomDesign(design);
+        },
+        onCapturePng: (design) => {
+          const name = (design.boatName || boat.name).trim();
+          const num = (design.boatNumber || '').trim();
+          const label = `SYRZY RC BOAT WORKSHOP · ${boat.fullName}${name ? ` · ${name}` : ''}${num ? ` #${num}` : ''}`;
+          return viewer.capturePngDataUrl(label);
+        }
+      });
       return;
     }
 
@@ -423,6 +456,9 @@ export function renderBoatDetailView(boat, onNavigateHome, onGlobalChange) {
           </div>
           <div class="laser-bed-stage" id="laserSvgPreview">
             <span style="color:#475569;font-size:13px;">Loading laser SVG preview...</span>
+          </div>
+          <div class="laser-bed-foot">
+            <strong>1000 &times; 500 mm Plywood Guide:</strong> ${boat.specs.plywoodFitNote}
           </div>
         </div>
 

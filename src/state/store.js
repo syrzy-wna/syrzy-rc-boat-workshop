@@ -1,4 +1,5 @@
 import { BOATS, getBoatById } from '../data/boats.js';
+import { getDefaultDesignForBoat, getDefaultMotorSetupForBoat } from '../data/customise.js';
 import { SHOP_PACKS } from '../data/shop.js';
 
 const STORAGE_KEY = 'syrzy_workshop_state_v1';
@@ -14,7 +15,10 @@ const DEFAULT_STATE = {
     'kolek-lincang': [],
     payang: [],
     liberty: []
-  }
+  },
+  customDesigns: {},
+  motorSetups: {},
+  raceBestTimes: {}
 };
 
 function loadState() {
@@ -25,7 +29,10 @@ function loadState() {
     return {
       ownedPacks: Array.isArray(parsed.ownedPacks) ? parsed.ownedPacks : [...DEFAULT_STATE.ownedPacks],
       completedSteps: { ...DEFAULT_STATE.completedSteps, ...(parsed.completedSteps || {}) },
-      checkedParts: { ...DEFAULT_STATE.checkedParts, ...(parsed.checkedParts || {}) }
+      checkedParts: { ...DEFAULT_STATE.checkedParts, ...(parsed.checkedParts || {}) },
+      customDesigns: parsed.customDesigns && typeof parsed.customDesigns === 'object' ? parsed.customDesigns : {},
+      motorSetups: parsed.motorSetups && typeof parsed.motorSetups === 'object' ? parsed.motorSetups : {},
+      raceBestTimes: parsed.raceBestTimes && typeof parsed.raceBestTimes === 'object' ? parsed.raceBestTimes : {}
     };
   } catch {
     return structuredClone(DEFAULT_STATE);
@@ -178,4 +185,67 @@ export function getOverallProgress() {
     unlockedCount,
     totalBoats: BOATS.length
   };
+}
+
+// Customisation Studio persistence
+export function getSavedDesign(boat) {
+  const saved = state.customDesigns[boat.id];
+  return saved ? { ...getDefaultDesignForBoat(boat), ...saved } : getDefaultDesignForBoat(boat);
+}
+
+export function saveBoatDesign(boatId, design) {
+  state = {
+    ...state,
+    customDesigns: {
+      ...state.customDesigns,
+      [boatId]: { ...design }
+    }
+  };
+  persist();
+}
+
+export function resetBoatDesign(boat) {
+  const next = { ...state.customDesigns };
+  delete next[boat.id];
+  state = { ...state, customDesigns: next };
+  persist();
+  return getDefaultDesignForBoat(boat);
+}
+
+export function getSavedMotorSetup(boat) {
+  const saved = state.motorSetups[boat.id];
+  return saved ? { ...getDefaultMotorSetupForBoat(boat), ...saved } : getDefaultMotorSetupForBoat(boat);
+}
+
+export function saveMotorSetup(boatId, setup) {
+  state = {
+    ...state,
+    motorSetups: {
+      ...state.motorSetups,
+      [boatId]: { ...setup }
+    }
+  };
+  persist();
+}
+
+// Game Best Time persistence
+export function getBestRaceTime(boatId) {
+  const ms = state.raceBestTimes[boatId];
+  return typeof ms === 'number' && ms > 0 ? ms : null;
+}
+
+export function recordRaceTime(boatId, timeMs) {
+  const prev = getBestRaceTime(boatId);
+  const isNewRecord = prev === null || timeMs < prev;
+  if (isNewRecord) {
+    state = {
+      ...state,
+      raceBestTimes: {
+        ...state.raceBestTimes,
+        [boatId]: Math.round(timeMs)
+      }
+    };
+    persist();
+  }
+  return { bestMs: isNewRecord ? Math.round(timeMs) : prev, isNewRecord };
 }

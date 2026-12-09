@@ -28,7 +28,7 @@ export function renderShopSection(onUpdate) {
         return `
           <article class="pack-card ${pack.featured ? 'featured' : ''}" data-pack-id="${pack.id}">
             <div class="pack-thumb-wrap">
-              <img src="${pack.previewPhoto}" alt="${pack.name}" loading="lazy" />
+              <img src="${pack.previewPhoto}" alt="${pack.name}" />
               <div class="pack-thumb-scrim"></div>
               <span class="pack-count-tag">${pack.boatCount}</span>
               ${pack.badge ? `<span class="pack-best-badge">${pack.badge}</span>` : ''}
@@ -36,7 +36,7 @@ export function renderShopSection(onUpdate) {
             <div class="pack-body">
               <div class="pack-kicker">${pack.tag}</div>
               <h3 class="pack-name">${pack.name}</h3>
-              <div class="pack-price">$${pack.price}<small>USD</small></div>
+              <div class="pack-price">$${pack.price} <small>USD</small></div>
               <p class="pack-desc">${pack.description}</p>
               <button
                 type="button"

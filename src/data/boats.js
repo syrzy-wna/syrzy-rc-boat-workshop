@@ -33,6 +33,7 @@ export const BOATS = [
       laserSheets: 1,
       sheetSizeRc: '1047 × 1601 mm',
       sheetSizeStatic: '1047 × 1503 mm',
+      plywoodFitNote: 'Master laser nest is 1047×1601 mm; on standard 1000×500 mm plywood, cut across 3–4 sheets (all single parts ≤ 800 mm).',
       livery: 'Varnished Cengal / Sky-Blue & Crimson Waterline / Bangau & Caping'
     },
     files: {
@@ -156,6 +157,7 @@ export const BOATS = [
       laserSheets: 1,
       sheetSizeRc: '965 × 1477 mm',
       sheetSizeStatic: '996 × 1462 mm',
+      plywoodFitNote: 'Master laser nest is 965×1477 mm; on standard 1000×500 mm plywood, cut across 3–4 sheets (all single parts ≤ 800 mm).',
       livery: 'Varnished Timber / Sky-Blue Gunwale / Awan Larat Scrollwork & Bangau'
     },
     files: {
@@ -278,6 +280,7 @@ export const BOATS = [
       laserPartsStatic: 21,
       laserSheets: 3,
       sheetSizeRc: '1200 × 800 mm (3 Sheets)',
+      plywoodFitNote: 'Master laser layout uses 1200×800 mm (3 sheets); on standard 1000×500 mm plywood, re-nest across 4–5 sheets (all single parts ≤ 800 mm).',
       livery: 'Navy / White / Red Star Stripe (#1)'
     },
     files: {
@@ -363,8 +366,18 @@ export const BOATS = [
   }
 ];
 
+const BOAT_ID_ALIASES = {
+  'perahu-payang': 'payang',
+  'perahu-kolek-lincang': 'kolek-lincang',
+  kolek: 'kolek-lincang',
+  'liberty-f1': 'liberty',
+  'liberty-f1-tunnel': 'liberty'
+};
+
 export function getBoatById(id) {
-  return BOATS.find((b) => b.id === id) || null;
+  const key = String(id || '').trim().toLowerCase();
+  const resolved = BOAT_ID_ALIASES[key] || key;
+  return BOATS.find((b) => b.id === resolved) || null;
 }
 
 export function getBoatParts(boat, mode) {

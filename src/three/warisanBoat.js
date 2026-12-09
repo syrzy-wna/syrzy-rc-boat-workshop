@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import {
   createCengalWoodTexture,
-  createKolekSideTexture,
-  createPayangSideTexture,
+  createCustomWarisanSideTexture,
   createPlyTexture
 } from './textures.js';
 
@@ -185,7 +184,7 @@ function buildCapingOrnament(leafMat, stemMat) {
   return grp;
 }
 
-export function buildWarisanBoat(boat, { mode = 'rc', xray = false } = {}) {
+export function buildWarisanBoat(boat, { mode = 'rc', xray = false, design = null } = {}) {
   const hull = computeWarisanHullAPI(boat);
   const { L, waterlineZ } = hull;
   const isKolek = boat.id === 'kolek-lincang';
@@ -193,8 +192,8 @@ export function buildWarisanBoat(boat, { mode = 'rc', xray = false } = {}) {
   root.name = boat.id;
 
   // Materials
-  const sideTex = isKolek ? createKolekSideTexture() : createPayangSideTexture();
-  const woodTex = createCengalWoodTexture(isKolek);
+  const sideTex = createCustomWarisanSideTexture(boat.id, design);
+  const woodTex = createCengalWoodTexture(isKolek, design?.deckColor || null);
   const plyTex = createPlyTexture();
 
   const hullMat = new THREE.MeshPhysicalMaterial({
@@ -210,7 +209,7 @@ export function buildWarisanBoat(boat, { mode = 'rc', xray = false } = {}) {
   });
 
   const bottomMat = new THREE.MeshPhysicalMaterial({
-    color: isKolek ? 0xb91c1c : 0xc2221a,
+    color: design?.preset === 'bmw-m' ? 0x111827 : (isKolek ? 0xb91c1c : 0xc2221a),
     roughness: 0.3,
     metalness: 0.05,
     clearcoat: 0.72,
@@ -228,7 +227,7 @@ export function buildWarisanBoat(boat, { mode = 'rc', xray = false } = {}) {
   });
 
   const darkWoodMat = new THREE.MeshStandardMaterial({
-    color: isKolek ? 0x3b1b0a : 0x5c2e12,
+    color: design?.hullColor ? new THREE.Color(design.hullColor) : (isKolek ? 0x3b1b0a : 0x5c2e12),
     roughness: 0.45,
     metalness: 0.06
   });
@@ -531,7 +530,7 @@ export function buildWarisanBoat(boat, { mode = 'rc', xray = false } = {}) {
 
     const hatchLid = new THREE.Mesh(
       new THREE.BoxGeometry(hatchW + 0.06, 0.05, hatchD + 0.06),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
+      new THREE.MeshStandardMaterial({ color: design?.stripeColor ? new THREE.Color(design.stripeColor) : 0x0ea5e9, roughness: 0.35 })
     );
     hatchLid.position.set(0, hatchY + 0.2, 0);
     rcGrp.add(hatchLid);

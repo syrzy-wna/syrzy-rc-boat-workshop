@@ -142,13 +142,17 @@ function buildSponsonMesh(sideSign, outerMat, navyMat, whiteMat) {
   return grp;
 }
 
-export function buildLibertyBoat(boat, { xray = false } = {}) {
+export function buildLibertyBoat(boat, { xray = false, design = null } = {}) {
   const root = new THREE.Group();
   root.name = boat.id;
 
-  const texLeft = createLibertySponsonTexture(false);
-  const texRight = createLibertySponsonTexture(false);
+  const texLeft = createLibertySponsonTexture(false, design);
+  const texRight = createLibertySponsonTexture(false, design);
   const plyTex = createPlyTexture();
+
+  const hullColorHex = design?.hullColor ? new THREE.Color(design.hullColor) : new THREE.Color(0x0a1c3a);
+  const deckColorHex = design?.deckColor ? new THREE.Color(design.deckColor) : new THREE.Color(0xf1f5f9);
+  const stripeColorHex = design?.stripeColor ? new THREE.Color(design.stripeColor) : new THREE.Color(0xc81e2b);
 
   const outerMatLeft = new THREE.MeshPhysicalMaterial({
     map: texLeft,
@@ -175,7 +179,7 @@ export function buildLibertyBoat(boat, { xray = false } = {}) {
   });
 
   const navyMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0a1c3a,
+    color: hullColorHex,
     roughness: 0.22,
     metalness: 0.1,
     clearcoat: 0.88,
@@ -187,7 +191,7 @@ export function buildLibertyBoat(boat, { xray = false } = {}) {
   });
 
   const whiteDeckMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf1f5f9,
+    color: deckColorHex,
     roughness: 0.18,
     metalness: 0.04,
     clearcoat: 0.9,
@@ -199,7 +203,7 @@ export function buildLibertyBoat(boat, { xray = false } = {}) {
   });
 
   const redAccentMat = new THREE.MeshStandardMaterial({
-    color: 0xc81e2b,
+    color: stripeColorHex,
     roughness: 0.28,
     metalness: 0.08
   });
@@ -252,6 +256,18 @@ export function buildLibertyBoat(boat, { xray = false } = {}) {
     redPin.position.set(1.6, 0.6, zPos * 1.18);
     root.add(redPin);
   });
+
+  if (design?.preset === 'bmw-m') {
+    const mCols = [0x00a0e3, 0x1d3c85, 0xe11d2e];
+    mCols.forEach((col, i) => {
+      const mStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(6.1, 0.025, 0.14),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.25 })
+      );
+      mStripe.position.set(0.85, 0.59, -0.22 + i * 0.22);
+      root.add(mStripe);
+    });
+  }
 
   // Curved aerodynamic tunnel arch roof underneath center deck
   const tunnelArchGeo = new THREE.CylinderGeometry(0.58, 0.58, 6.2, 20, 1, true, 0, Math.PI);

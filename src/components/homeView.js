@@ -42,6 +42,7 @@ export function renderHomeView(uiState, rerender) {
             </p>
             <div class="hero-actions">
               <button type="button" class="btn btn-primary" id="heroExploreBtn">Explore 3 Prototype Boats</button>
+              <button type="button" class="btn btn-marine" id="heroPlayBtn">Sungai Terengganu Race</button>
               <button type="button" class="btn btn-ghost" id="heroShopBtn">Shop 5 Packs</button>
             </div>
           </div>
@@ -119,6 +120,9 @@ export function renderHomeView(uiState, rerender) {
 
   hero.querySelector('#heroExploreBtn')?.addEventListener('click', () => {
     document.getElementById('fleet-section')?.scrollIntoView({ behavior: 'smooth' });
+  });
+  hero.querySelector('#heroPlayBtn')?.addEventListener('click', () => {
+    window.location.hash = '#/play';
   });
   hero.querySelector('#heroShopBtn')?.addEventListener('click', () => {
     document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
@@ -269,8 +273,8 @@ export function renderHomeView(uiState, rerender) {
           ? `
             <div class="empty-state-card">
               <h3>Workshop 23 Collection — Rolling Out Next</h3>
-              <p>This prototype starts with Kolek Lincang, Payang, and Liberty F1. All 23 Workshop patrol, tug &amp; workboat hulls are included in the Workshop 23 ($59) and MEGA Bundle ($79) packs.</p>
-              <button type="button" class="btn btn-primary" id="emptyGoShopBtn">View Workshop 23 Pack ($59)</button>
+              <p>This prototype starts with Kolek Lincang, Payang, and Liberty F1. All 23 Workshop patrol, tug &amp; workboat hulls are included in the Workshop 23 ($59 USD) and MEGA Bundle ($79 USD) packs.</p>
+              <button type="button" class="btn btn-primary" id="emptyGoShopBtn">View Workshop 23 Pack ($59 USD)</button>
             </div>
           `
           : `
@@ -327,6 +331,30 @@ export function renderHomeView(uiState, rerender) {
   });
 
   mainContainer.appendChild(fleetSection);
+
+  const raceBanner = document.createElement('section');
+  raceBanner.className = 'home-race-banner';
+  raceBanner.id = 'race-banner';
+  raceBanner.innerHTML = `
+    <div class="home-race-copy">
+      <span class="hero-kicker">Interactive 3D River Game · Desktop &amp; Phone Touch</span>
+      <h2>Sungai Terengganu Race</h2>
+      <p>Drive your custom Kolek Lincang, Payang, or Liberty F1 across 3 laps, 6 river checkpoints, and floating river logs. Beats save to your personal Best Time.</p>
+      <div class="home-race-actions">
+        <button type="button" class="btn btn-marine" id="bannerPlayRaceBtn">Play Sungai Terengganu Race &rarr;</button>
+      </div>
+    </div>
+    <div class="home-race-thumbs" aria-hidden="true">
+      <img src="./photos/kolek-lincang.jpg" alt="" />
+      <img src="./photos/payang.jpg" alt="" />
+      <img src="./photos/liberty.jpg" alt="" />
+    </div>
+  `;
+  raceBanner.querySelector('#bannerPlayRaceBtn')?.addEventListener('click', () => {
+    window.location.hash = '#/play';
+  });
+  mainContainer.appendChild(raceBanner);
+
   mainContainer.appendChild(renderShopSection(rerender));
   frag.appendChild(mainContainer);
 

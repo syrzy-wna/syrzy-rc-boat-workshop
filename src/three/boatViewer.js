@@ -28,6 +28,7 @@ export function createBoatViewer(container, boat, initialOpts = {}) {
   let xray = Boolean(initialOpts.xray);
   let showWaterline = initialOpts.showWaterline !== undefined ? Boolean(initialOpts.showWaterline) : true;
   let autoSpin = Boolean(initialOpts.autoSpin);
+  let customDesign = initialOpts.customDesign || null;
 
   const width = Math.max(container.clientWidth || 640, 300);
   const height = Math.max(container.clientHeight || 420, 260);
@@ -37,9 +38,10 @@ export function createBoatViewer(container, boat, initialOpts = {}) {
     renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
+      preserveDrawingBuffer: true,
       powerPreference: 'high-performance'
     });
-  } catch (err) {
+  } catch {
     container.innerHTML = `
       <div class="viewer-fallback">
         <p>WebGL 3D preview is unavailable in this browser context.</p>
@@ -52,6 +54,8 @@ export function createBoatViewer(container, boat, initialOpts = {}) {
       setXray() {},
       setWaterline() {},
       setAutoSpin() {},
+      setCustomDesign() {},
+      capturePngDataUrl() { return null; },
       dispose() {}
     };
   }
@@ -131,19 +135,21 @@ export function createBoatViewer(container, boat, initialOpts = {}) {
   let currentBoat = null;
 
   function rebuildBoat() {
+    const prevRotY = currentBoat ? currentBoat.group.rotation.y : 0;
     if (currentBoat) {
       scene.remove(currentBoat.group);
       disposeObject3D(currentBoat.group);
     }
     currentBoat = boat.id === 'liberty'
-      ? buildLibertyBoat(boat, { xray })
-      : buildWarisanBoat(boat, { mode, xray });
+      ? buildLibertyBoat(boat, { xray, design: customDesign })
+      : buildWarisanBoat(boat, { mode, xray, design: customDesign });
+    currentBoat.group.rotation.y = prevRotY;
     scene.add(currentBoat.group);
+    renderer.render(scene, camera);
   }
 
   rebuildBoat();
 
-  // Smooth Camera Preset Animator
   let camAnim = null;
   const PRESETS = {
     hero: { pos: new THREE.Vector3(-7.4, 3.0, 6.2), target: new THREE.Vector3(0, 0.45, 0) },
@@ -163,12 +169,10 @@ export function createBoatViewer(container, boat, initialOpts = {}) {
     };
   }
 
-  // Stop preset transition if user grabs OrbitControls
   controls.addEventListener('start', () => {
     camAnim = null;
   });
 
-  // Resize Handling
   const ro = new ResizeObserver((entries) => {
     for (const entry of entries) {
       const w = Math.max(entry.contentRect.width, 280);
@@ -229,6 +233,47 @@ export function createBoatViewer(container, boat, initialOpts = {}) {
       if (!autoSpin && currentBoat) {
         currentBoat.group.rotation.y = 0;
       }
+    },
+    setCustomDesign(nextDesign) {
+      customDesign = nextDesign ? { ...nextDesign } : null;
+      rebuildBoat();
+    },
+    capturePngDataUrl(captionText = '') {
+      controls.update();
+      renderer.render(scene, camera);
+      const src = renderer.domElement;
+      const out = document.createElement('canvas');
+      out.width = src.width;
+      out.height = src.height;
+      const ctx = out.getContext('2d');
+      const grad = ctx.createRadialGradient(
+        out.width * 0.5,
+        out.height * 0.45,
+        20,
+        out.width * 0.5,
+        out.height * 0.5,
+        out.width * 0.65
+      );
+      grad.addColorStop(0, '#12263e');
+      grad.addColorStop(0.6, '#091322');
+      grad.addColorStop(1, '#060b13');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(src, 0, 0);
+
+      // Clean studio watermark footer strip
+      const barH = Math.max(38, Math.round(out.height * 0.08));
+      ctx.fillStyle = 'rgba(7, 12, 20, 0.84)';
+      ctx.fillRect(0, out.height - barH, out.width, barH);
+      ctx.fillStyle = '#d4a259';
+      ctx.font = `700 ${Math.max(14, Math.round(barH * 0.42))}px Inter, Arial, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        captionText || `SYRZY RC BOAT WORKSHOP · ${boat.fullName}`,
+        20,
+        out.height - barH / 2
+      );
+      return out.toDataURL('image/png');
     },
     dispose() {
       cancelAnimationFrame(rafId);

@@ -22,6 +22,7 @@ export function renderNavbar(activeRoute) {
 
       <nav class="nav-links" aria-label="Main navigation">
         <button type="button" class="nav-btn ${activeRoute === 'home' ? 'active' : ''}" data-nav="home" id="navWorkshopBtn">Workshop</button>
+        <button type="button" class="nav-btn ${activeRoute === 'play' ? 'active' : ''}" data-nav="play" id="navPlayBtn">Play</button>
         <button type="button" class="nav-btn ${activeRoute === 'tracker' ? 'active' : ''}" data-nav="tracker" id="navTrackerBtn">Tracker</button>
         <button type="button" class="nav-btn ${activeRoute === 'shop' ? 'active' : ''}" data-nav="shop" id="navShopBtn">Shop</button>
       </nav>
@@ -37,6 +38,7 @@ export function renderNavbar(activeRoute) {
     btn.addEventListener('click', () => {
       const target = btn.getAttribute('data-nav');
       if (target === 'home') window.location.hash = '#/';
+      else if (target === 'play') window.location.hash = '#/play';
       else if (target === 'tracker') window.location.hash = '#/tracker';
       else if (target === 'shop') window.location.hash = '#/shop';
     });
